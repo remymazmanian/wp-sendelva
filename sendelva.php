@@ -276,6 +276,12 @@ final class Sendelva {
 			return new WP_Error( 'sendelva_recipients', __( 'No valid recipient address.', 'sendelva' ) );
 		}
 
+		// pre_wp_mail runs before WordPress splits newline-separated attachment paths.
+		// Keep array keys intact so callers can still supply display names.
+		if ( is_string( $attachments ) ) {
+			$attachments = explode( "\n", str_replace( "\r\n", "\n", $attachments ) );
+		}
+
 		$total = 0;
 		foreach ( (array) $attachments as $name => $path ) {
 			// Like core's mailer, skip a file that can't be read.
