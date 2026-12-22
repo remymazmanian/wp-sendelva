@@ -165,6 +165,17 @@ $att = e2e_last_message()['attachments'] ?? array();
 e2e_check( 'an attachment keyed by name uses that name', 'invoice-1042.txt' === ( $att[0]['name'] ?? '' ), wp_json_encode( $att ) );
 e2e_check( 'an attachment without a key uses the file name', wp_basename( $file ) === ( $att[1]['name'] ?? '' ) );
 e2e_check( 'contents arrive intact', 'attachment body' === base64_decode( (string) ( $att[0]['contentBytes'] ?? '' ) ) );
+
+$second = wp_tempnam( 'e2e-second' );
+file_put_contents( $second, 'second body' );
+foreach ( array( 'LF' => "\n", 'CRLF' => "\r\n" ) as $label => $separator ) {
+	e2e_reset();
+	wp_mail( 'a@example.com', 'Files', 'Body', array(), $file . $separator . $second );
+	$att = e2e_last_message()['attachments'] ?? array();
+	e2e_check( $label . ' paths keep both filenames in order', array( wp_basename( $file ), wp_basename( $second ) ) === array_column( $att, 'name' ) );
+	e2e_check( $label . ' paths keep both file contents', array( base64_encode( 'attachment body' ), base64_encode( 'second body' ) ) === array_column( $att, 'contentBytes' ) );
+}
+unlink( $second );
 unlink( $file );
 
 /* ------------------------------------------------------------------ */
