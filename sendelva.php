@@ -242,6 +242,7 @@ final class Sendelva {
 		$message     = (string) ( $atts['message'] ?? '' );
 		$headers     = $atts['headers'] ?? array();
 		$attachments = $atts['attachments'] ?? array();
+		$embeds      = $atts['embeds'] ?? array();
 
 		$parsed = $this->parse_headers( $headers );
 
@@ -283,6 +284,9 @@ final class Sendelva {
 				continue;
 			}
 			$size = filesize( $path );
+			if ( false === $size ) {
+				continue; // the file vanished or is not a regular file
+			}
 			if ( $total + $size > 3 * MB_IN_BYTES ) {
 				return new WP_Error( 'sendelva_attachments', __( 'Attachments exceed the 3 MB sendMail limit.', 'sendelva' ) );
 			}
@@ -332,7 +336,8 @@ final class Sendelva {
 		$this->log( $atts, true, '' );
 
 		// Core fires this after its own mailer succeeds; logging plugins rely on it.
-		do_action( 'wp_mail_succeeded', $atts ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+		$mail_data = compact( 'to', 'subject', 'message', 'headers', 'attachments', 'embeds' );
+		do_action( 'wp_mail_succeeded', $mail_data ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefappedHooknameFound
 		return true;
 	}
 
@@ -499,7 +504,15 @@ final class Sendelva {
 			$url  = ( $network ? network_admin_url( 'plugins.php' ) : admin_url( 'plugins.php' ) ) . '?action=deactivate&plugin=' . rawurlencode( $file );
 			$link = ' <a href="' . esc_url( wp_nonce_url( $url, 'deactivate-plugin_' . $file ) ) . '">' . esc_html__( 'Deactivate Graph Mailer', 'sendelva' ) . '</a>';
 		}
-		echo '<div class="notice notice-warning"><p>' . esc_html__( 'Graph Mailer is still active. Sendelva is the same plugin under its new name and has already copied Graph Mailer\'s settings and send log, so Graph Mailer can be deactivated and deleted.', 'sendelva' ) . $link . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $link is built from escaped parts above.
+		$allowed = array(
+			'div' => array( 'class' => true ),
+			'p'   => array(),
+			'a'   => array( 'href' => true ),
+		);
+		echo wp_kses(
+			'<div class="notice notice-warning"><p>' . esc_html__( 'Graph Mailer is still active. Sendelva is the same plugin under its new name and has already copied Graph Mailer\'s settings and send log, so Graph Mailer can be deactivated and deleted.', 'sendelva' ) . $link . '</p></div>',
+			$allowed
+		);
 	}
 
 	public function help_tab() {
